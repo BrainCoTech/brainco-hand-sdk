@@ -33,10 +33,10 @@ class CanTransmitTests(unittest.TestCase):
         socketcan = mock_module(
             "socketcan_linux_utils",
             "socketcan_open socketcan_close socketcan_send_message "
-            "socketcan_receive_message socketcan_receive_filtered",
+            "socketcan_receive_message socketcan_receive_filtered socketcan_receive_canfd_filtered",
         )
         modules = {"can_utils": utils, "canfd_utils": utils, "zlg_linux": zlg,
-                   "socketcan_linux_utils": socketcan}
+                   "socketcan_linux_utils": socketcan, "common_socketcan": socketcan}
         cases = [
             ("revo1_can/zlg_can", "Revo1CanController", "_can_send"),
             ("revo1_can/socketcan_can", "Revo1CanController", "_can_send"),

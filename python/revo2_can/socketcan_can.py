@@ -8,11 +8,11 @@ from can_utils import *
 if platform.system() != "Linux":
     raise NotImplementedError("SocketCAN is only supported on Linux.")
 
-from socketcan_linux_utils import (
+from common_socketcan import (
     socketcan_open,
     socketcan_close,
     socketcan_send_message,
-    socketcan_receive_message,
+    socketcan_receive_canfd_filtered,
     socketcan_receive_filtered,
 )
 
@@ -20,14 +20,19 @@ from socketcan_linux_utils import (
 class Revo2CanController:
     """Revo2 CAN communication controller (SocketCAN)"""
 
-    def __init__(self, master_id: int = 1, slave_id: int = 1):
+    def __init__(self, master_id: int = 1, slave_id: int = 1, *, iface=None, canfd=False):
         self.master_id = master_id
         self.slave_id = slave_id
-        self.client = libstark.init_device_handler(libstark.StarkProtocolType.Can, master_id)
+        self.iface = iface
+        self.canfd = canfd
+        self._owns_socket = False
+        protocol = libstark.StarkProtocolType.CanFd if canfd else libstark.StarkProtocolType.Can
+        self.client = libstark.init_device_handler(protocol, master_id)
 
     async def initialize(self):
         try:
-            socketcan_open()
+            socketcan_open(self.iface, canfd=self.canfd, exclusive=True)
+            self._owns_socket = True
             libstark.set_can_tx_callback(self._can_send)
             libstark.set_can_rx_callback(self._can_read)
             logger.info(
@@ -62,6 +67,13 @@ class Revo2CanController:
         Returns:
             tuple: (can_id, data)
         """
+        if self.canfd:
+            result = socketcan_receive_canfd_filtered(expected_can_id, expected_frames)
+            if result is None:
+                return 0, b""
+            can_id, data, _ = result
+            return can_id, bytes(data)
+
         try:
             result = socketcan_receive_filtered(expected_can_id, expected_frames)
             if result is None:
@@ -146,7 +158,9 @@ class Revo2CanController:
         await self.control_examples()
 
     def cleanup(self):
-        socketcan_close()
+        if self._owns_socket:
+            socketcan_close()
+            self._owns_socket = False
 
     async def close(self):
         """Async close method for compatibility"""

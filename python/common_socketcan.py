@@ -35,7 +35,7 @@ def _get_iface() -> str:
     return os.getenv("STARK_SOCKETCAN_IFACE", "can0")
 
 
-def socketcan_open(iface: Optional[str] = None, canfd: bool = False) -> None:
+def socketcan_open(iface: Optional[str] = None, canfd: bool = False, *, exclusive: bool = False) -> None:
     """
     Open SocketCAN interface
     
@@ -45,16 +45,22 @@ def socketcan_open(iface: Optional[str] = None, canfd: bool = False) -> None:
     """
     global _sock, _is_canfd
     if _sock is not None:
+        if exclusive:
+            raise RuntimeError("SocketCAN is already in use")
         return
 
     if iface is None:
         iface = _get_iface()
 
     sock = socket.socket(socket.AF_CAN, socket.SOCK_RAW, CAN_RAW)
-    if canfd:
-        sock.setsockopt(socket.SOL_CAN_RAW, CAN_RAW_FD_FRAMES, 1)
-    sock.bind((iface,))
-    sock.settimeout(0.5)
+    try:
+        if canfd:
+            sock.setsockopt(socket.SOL_CAN_RAW, CAN_RAW_FD_FRAMES, 1)
+        sock.bind((iface,))
+        sock.settimeout(0.5)
+    except OSError:
+        sock.close()
+        raise
     _sock = sock
     _is_canfd = canfd
     mode_str = "CANFD" if canfd else "CAN"

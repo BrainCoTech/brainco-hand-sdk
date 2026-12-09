@@ -288,26 +288,21 @@ async def init_socketcan_external(iface: str, slave_id: int, is_canfd: bool = Fa
         return None
     
     check_sdk()
+    controller = None
     try:
-        # Set environment variable for interface
-        os.environ["STARK_SOCKETCAN_IFACE"] = iface
-        
-        # Import SocketCAN adapter
         sys.path.insert(0, os.path.join(_current_dir, "revo2_can"))
         from socketcan_can import Revo2CanController
-        
-        controller = Revo2CanController(master_id=1, slave_id=slave_id)
+
+        controller = Revo2CanController(
+            master_id=1, slave_id=slave_id, iface=iface, canfd=is_canfd
+        )
         if not await controller.initialize():
-            logger.error("Failed to initialize SocketCAN adapter")
             return None
-        
-        # Get device info
         info = await controller.get_device_info()
-        if not info:
-            logger.error("Failed to get device info via SocketCAN")
+        if info is None:
             return None
-        
-        return DeviceContext(
+
+        context = DeviceContext(
             ctx=controller.client,
             slave_id=slave_id,
             hw_type=info.hardware_type,
@@ -315,15 +310,16 @@ async def init_socketcan_external(iface: str, slave_id: int, is_canfd: bool = Fa
             port_name=iface,
             serial_number=info.serial_number or "",
             firmware_version=info.firmware_version or "",
-            _is_socketcan=True,
-            _socketcan_controller=controller,  # Keep reference for cleanup
+            _socketcan_controller=controller,
         )
-    except ImportError as e:
-        logger.error(f"Failed to import SocketCAN adapter: {e}")
-        return None
+        controller = None  # The returned context now owns the adapter.
+        return context
     except Exception as e:
-        logger.error(f"SocketCAN external {'CANFD' if is_canfd else 'CAN'} init failed: {e}")
+        logger.error(f"External SocketCAN initialization failed: {e}")
         return None
+    finally:
+        if controller is not None:
+            controller.cleanup()
 
 
 async def auto_detect_and_init(select_device: bool = True, scan_all: bool = False) -> Optional[DeviceContext]:
