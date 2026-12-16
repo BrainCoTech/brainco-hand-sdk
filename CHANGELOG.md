@@ -1,5 +1,15 @@
 # BrainCo RevoHand SDK Examples Changelog
 
+## v2.1.0
+
+- Updated the Python dependency and C/C++ download defaults to SDK `2.1.0`.
+- Fixed Revo2 tactile status checks when the sensor update sequence is nonzero.
+- Corrected Python typing for six SDK enum classes. Use `int(member)` or
+  `member.int_value` for the numeric value.
+- CAN FD register operations now reject mismatched responses. A Python transmit
+  callback can return `False` when a frame was never accepted for transmission,
+  allowing a read to retry on the same connection.
+
 ## v2.0.9 (2026/10/28)
 
 - Updated the Python dependency and C/C++ download defaults to SDK `2.0.9`.
