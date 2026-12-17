@@ -1,5 +1,10 @@
 # BrainCo RevoHand SDK Examples Changelog
 
+## v2.2.0
+
+- Fixed a CAN FD discovery issue that could cause the SDK to miss a Revo2 right hand at `0x7F` when `0x7E` did not respond.
+- Updated the Python dependency and C/C++ download defaults to SDK `2.2.0`.
+
 ## v2.1.0
 
 - Updated the Python dependency and C/C++ download defaults to SDK `2.1.0`.
